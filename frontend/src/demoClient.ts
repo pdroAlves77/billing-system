@@ -1,4 +1,4 @@
-import { CUSTOMER, normalizeAmount, todayInSaoPaulo, validateDueDate, type Charge, type ChargeClient } from './charges'
+import { ChargeError, CUSTOMER, normalizeAmount, todayInSaoPaulo, validateDueDate, type Charge, type ChargeClient } from './charges'
 
 const DELAY_MS = 10_000
 const STORAGE_KEY = 'payments.demo.charge.v1'
@@ -27,7 +27,7 @@ function save(entry: Entry) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(entry))
   } catch {
-    throw new Error('Não foi possível salvar a demonstração. Permita o armazenamento neste navegador.')
+    throw new ChargeError('save')
   }
 }
 
@@ -39,7 +39,7 @@ export function createDemoClient(now = Date.now): ChargeClient {
     async create(input) {
       const createdAt = now()
       const dateError = validateDueDate(input.dueDate, todayInSaoPaulo(createdAt))
-      if (dateError) throw new Error(dateError)
+      if (dateError) throw new ChargeError(dateError)
 
       const charge: Charge = {
         ...input,
@@ -54,7 +54,7 @@ export function createDemoClient(now = Date.now): ChargeClient {
 
     async get(id) {
       const entry = readEntry()
-      if (!entry || entry.charge.id !== id) throw new Error('Cobrança não encontrada.')
+      if (!entry || entry.charge.id !== id) throw new ChargeError('notFound')
       if (entry.charge.status === 'PENDENTE' && now() - entry.createdAt >= DELAY_MS) {
         entry.charge = { ...entry.charge, status: 'RECEBIDA' }
         save(entry)

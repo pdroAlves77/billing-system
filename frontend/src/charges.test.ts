@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { CUSTOMER, formatBRL, normalizeAmount } from './charges'
 import { createDemoClient } from './demoClient'
+import { dateAsTyped, displayAmountInput, reverseDateParts } from './i18n'
 
 afterEach(() => localStorage.clear())
 
@@ -17,6 +18,15 @@ it.each(['', '0', '0,00', '-1', '1,001', '1.000', '1e3', '1.000,00', '1000000000
 
 it('preserva os centavos mesmo além do limite de inteiros exatos de Number', () => {
   expect(formatBRL('99999999999999999.99')).toBe('R$ 99.999.999.999.999.999,99')
+  expect(formatBRL('99999999999999999.99', 'en')).toBe('BRL 99,999,999,999,999,999.99')
+  expect(displayAmountInput('99999999999999999,99', 'en')).toBe('99999999999999999.99')
+  expect(displayAmountInput('25.9', 'pt-BR')).toBe('25,9')
+  expect(displayAmountInput('1.234,56', 'en')).toBe('1.234,56')
+})
+
+it('mantém dia, mês e ano nos dois idiomas sem converter fuso horário', () => {
+  expect(reverseDateParts('2028-02-29')).toBe('29-02-2028')
+  expect(reverseDateParts(dateAsTyped('29022028'))).toBe('2028-02-29')
 })
 
 // Em São Paulo ainda é 28 de fevereiro, um segundo antes da meia-noite.

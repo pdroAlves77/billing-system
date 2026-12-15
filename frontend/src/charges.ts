@@ -1,4 +1,12 @@
+import { defaultLanguage, messages, type ErrorKey, type Language } from './i18n'
+
 export const CUSTOMER = 'cliente-demo'
+
+export class ChargeError extends Error {
+  constructor(readonly code: ErrorKey) {
+    super(messages[defaultLanguage].errors[code])
+  }
+}
 
 export type NewCharge = {
   customerId: typeof CUSTOMER
@@ -31,17 +39,19 @@ export function normalizeAmount(input: string): string | null {
   return integer + '.' + cents
 }
 
-export function formatBRL(amount: string): string {
+export function formatBRL(amount: string, language: Language = defaultLanguage): string {
   const [integer, cents] = amount.split('.')
-  return 'R$ ' + integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + cents
+  const [group, decimal] = language === 'pt-BR' ? ['.', ','] : [',', '.']
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, group)
+  return messages[language].currency + ' ' + grouped + decimal + cents
 }
 
 export function todayInSaoPaulo(instant = Date.now()): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(instant)
 }
 
-export function validateDueDate(value: unknown, minDate?: string): string | null {
-  const invalid = 'Informe um vencimento válido no formato AAAA-MM-DD.'
+export function validateDueDate(value: unknown, minDate?: string): ErrorKey | null {
+  const invalid = 'invalidDate'
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) {
     return invalid
   }
@@ -49,6 +59,6 @@ export function validateDueDate(value: unknown, minDate?: string): string | null
   // A conversão para ISO revela datas que o JavaScript ajustaria para o mês seguinte.
   const date = new Date(value + 'T00:00:00Z')
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return invalid
-  if (minDate && value < minDate) return 'Escolha um vencimento para hoje ou uma data futura.'
+  if (minDate && value < minDate) return 'pastDate'
   return null
 }
