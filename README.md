@@ -16,37 +16,3 @@ Dá pra ver esse fluxo na demo: em **Nova cobrança**, marque **Simular perda de
 
 Quero que o Billing System gere um QR Code Pix para cada cobrança e atualize o painel quando o pagamento for confirmado. Vou testar primeiro no sandbox do Asaas, incluindo o caso em que a mesma confirmação chega duas vezes. A ideia é oferecer pagamentos reais num ambiente separado e manter a demo do portfólio livre pra testar sem movimentar dinheiro.
 
-## Executar localmente
-
-### Demo
-
-Com Node.js e npm, execute na raiz do repositório:
-
-```powershell
-cd frontend
-npm.cmd ci
-npm.cmd run build:demo
-npm.cmd run preview:demo
-```
-
-Abra [localhost:4173](http://localhost:4173/).
-
-### Com API e banco
-
-Com Java 21 e Docker em execução, rode na raiz do repositório:
-
-```powershell
-$env:BILLING_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Senha do PostgreSQL' -AsSecureString)).Password
-docker compose up -d --wait postgres
-.\mvnw.cmd spring-boot:run
-```
-
-Se o banco já existir, informe a senha dele. Em outro terminal, a partir da raiz:
-
-```powershell
-cd frontend
-npm.cmd ci
-npm.cmd run dev
-```
-
-Abra [localhost:5173](http://localhost:5173/). Nesse modo, as cobranças são gravadas no PostgreSQL.
