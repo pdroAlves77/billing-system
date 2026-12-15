@@ -1,14 +1,22 @@
 # Billing System
 
-Painel para criar e acompanhar cobranças avulsas em reais. Dá pra filtrar cobranças pendentes, pagas e vencidas, e abrir cada uma pra ver os detalhes e o histórico.
+O Billing System é um painel para registrar cobranças avulsas em reais e acompanhar o que ainda precisa ser pago. A lista separa cobranças pendentes, pagas e vencidas. Nos detalhes, dá pra consultar o histórico sem perder de vista a referência da cobrança.
 
-Se a conexão cair depois de criar uma cobrança, tentar novamente recupera a original em vez de duplicar o registro.
+[**Abrir a demo**](https://billing-system-demo-xi.vercel.app/) · A demo usa dados fictícios e guarda as alterações no navegador. Nenhum pagamento real é processado.
 
-**Frontend:** React e TypeScript · **Backend local:** Java 21, Spring Boot, PostgreSQL e Docker.
+## Como funciona
 
-## Rodar a demo
+A interface foi feita em React e TypeScript. No modo local, ela usa uma API em Java 21 e Spring Boot. O PostgreSQL roda via Docker Compose, e o Flyway aplica as migrações do banco.
 
-Na raiz do projeto, com Node.js e npm:
+Um caso que o projeto trata é quando a cobrança é gravada, mas a conexão cai antes de o usuário receber a confirmação. Se o mesmo pedido for reenviado com a mesma chave de idempotência, a API devolve a cobrança original. Se os dados mudarem, ela rejeita o pedido com `409 Conflict`. Uma restrição no PostgreSQL impede que duas requisições com a mesma chave criem duas cobranças.
+
+Dá pra ver esse fluxo na demo: em **Nova cobrança**, marque **Simular perda de conexão** e clique em **Tentar novamente**. A lista deve mostrar uma única cobrança, com a referência original.
+
+## Executar localmente
+
+### Demo
+
+Com Node.js e npm, execute na raiz do repositório:
 
 ```powershell
 cd frontend
@@ -17,11 +25,11 @@ npm.cmd run build:demo
 npm.cmd run preview:demo
 ```
 
-Abra [localhost:4173](http://localhost:4173). Em **Nova cobrança**, marque **Simular perda de conexão** e tente novamente: a referência deve continuar a mesma. A demo salva os dados no navegador, sem chamar a API nem movimentar dinheiro real.
+Abra [localhost:4173](http://localhost:4173/).
 
-## Rodar com a API local
+### Com API e banco
 
-Com Java 21 e Docker em execução, rode na raiz do projeto:
+Com Java 21 e Docker em execução, rode na raiz do repositório:
 
 ```powershell
 $env:BILLING_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Senha do PostgreSQL' -AsSecureString)).Password
@@ -29,7 +37,7 @@ docker compose up -d --wait postgres
 .\mvnw.cmd spring-boot:run
 ```
 
-Se o banco já existe, informe a senha atual. Em outro terminal, a partir da raiz:
+Se o banco já existir, informe a senha dele. Em outro terminal, a partir da raiz:
 
 ```powershell
 cd frontend
@@ -37,4 +45,4 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Abra [localhost:5173](http://localhost:5173). Nesse modo, as cobranças ficam no PostgreSQL. Nenhum pagamento real é processado.
+Abra [localhost:5173](http://localhost:5173/). Nesse modo, as cobranças são gravadas no PostgreSQL.
