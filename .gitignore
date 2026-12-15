@@ -1,0 +1,37 @@
+# IntelliJ e builds locais
+/.idea/
+*.iml
+/out/
+.m2/
+target/
+node_modules/
+dist/
+dist-demo/
+/frontend/coverage/
+*.log
+
+# Configuração local e chaves privadas
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+id_rsa
+id_ed25519
+
+# Dumps e backups
+dumps/
+*.dump
+*.dump.gz
+*.backup
+*.bak
+*.sql
+*.sql.gz
+*.sql.zip
+
+# SQL que faz parte do projeto
+!/src/main/resources/db/migration/*.sql
+!/src/test/resources/db/**/*.sql
