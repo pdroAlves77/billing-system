@@ -12,6 +12,10 @@ Um caso que o projeto trata é quando a cobrança é gravada, mas a conexão cai
 
 Dá pra ver esse fluxo na demo: em **Nova cobrança**, marque **Simular perda de conexão** e clique em **Tentar novamente**. A lista deve mostrar uma única cobrança, com a referência original.
 
+## O que quero acrescentar
+
+Quero que o Billing System gere um QR Code Pix para cada cobrança e atualize o painel quando o pagamento for confirmado. Vou testar primeiro no sandbox do Asaas, incluindo o caso em que a mesma confirmação chega duas vezes. A ideia é oferecer pagamentos reais num ambiente separado e manter a demo do portfólio livre pra testar sem movimentar dinheiro.
+
 ## Executar localmente
 
 ### Demo
