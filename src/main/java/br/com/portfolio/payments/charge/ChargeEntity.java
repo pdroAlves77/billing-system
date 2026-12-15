@@ -45,10 +45,6 @@ class ChargeEntity {
     protected ChargeEntity() {
     }
 
-    Instant createdAt() {
-        return createdAt;
-    }
-
     void confirmReceipt(Instant now) {
         if (status == ChargeStatus.PENDENTE) {
             status = ChargeStatus.RECEBIDA;
@@ -57,6 +53,6 @@ class ChargeEntity {
     }
 
     Charge toCharge() {
-        return new Charge(id, reference, customerId, amount, currency, dueDate, status);
+        return new Charge(id, reference, customerId, amount, currency, dueDate, status, createdAt, receivedAt);
     }
 }

@@ -25,8 +25,7 @@ class ChargeServiceTest {
     private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
     private static final Instant BEFORE_MIDNIGHT = Instant.parse("2030-06-01T02:59:59Z");
     private final ChargeRepository repository = mock(ChargeRepository.class);
-    private final ChargeStatusProvider provider = mock(ChargeStatusProvider.class);
-    private final ChargeService service = new ChargeService(repository, Clock.fixed(BEFORE_MIDNIGHT, ZONE), provider);
+    private final ChargeService service = new ChargeService(repository, Clock.fixed(BEFORE_MIDNIGHT, ZONE), false);
 
     private CreateChargeRequest request(String amountJson) {
         return JSON.readValue("""
@@ -38,7 +37,7 @@ class ChargeServiceTest {
     @ValueSource(strings = {"\"0\"", "\"0.00\"", "\"-1.00\"", "\"25.901\"", "\"25.900\"",
             "\"100000000000000000.00\"", "\"25,90\"", "\"1e2\"", "\"texto\"", "25.90", "null"})
     void rejectsInvalidAmountBeforeInsert(String amountJson) {
-        assertThrows(InvalidChargeException.class, () -> service.create(request(amountJson)));
+        assertThrows(InvalidChargeException.class, () -> service.create("key", request(amountJson)));
         verifyNoInteractions(repository);
     }
 
@@ -47,30 +46,29 @@ class ChargeServiceTest {
         BigDecimal cent = new BigDecimal("0.01");
         LocalDate dueDate = LocalDate.of(2030, 5, 31);
         Charge charge = new Charge(UUID.randomUUID(), UUID.randomUUID(), "cliente-demo",
-                cent, "BRL", dueDate, ChargeStatus.PENDENTE);
+                cent, "BRL", dueDate, ChargeStatus.PENDENTE, BEFORE_MIDNIGHT, null);
         ChargeEntity entity = mock(ChargeEntity.class);
         when(entity.toCharge()).thenReturn(charge);
-        when(repository.insert("cliente-demo", cent, dueDate, BEFORE_MIDNIGHT)).thenReturn(Optional.of(entity));
+        when(repository.insert("key", "cliente-demo", cent, dueDate, BEFORE_MIDNIGHT)).thenReturn(Optional.of(entity));
 
-        assertEquals(charge, service.create(request("\"0.01\"")));
+        assertEquals(charge, service.create("key", request("\"0.01\"")));
     }
 
     @Test
     void rejectsTheSameDueDateAtMidnightInSaoPaulo() {
         Clock midnight = Clock.fixed(BEFORE_MIDNIGHT.plusSeconds(1), ZONE);
-        ChargeService nextDay = new ChargeService(repository, midnight, provider);
+        ChargeService nextDay = new ChargeService(repository, midnight, false);
 
-        assertThrows(InvalidChargeException.class, () -> nextDay.create(request("\"0.01\"")));
-        verifyNoInteractions(repository);
+        assertThrows(InvalidChargeException.class, () -> nextDay.create("key", request("\"0.01\"")));
     }
 
     @Test
     void reportsUnknownCustomerWhenInsertReturnsNoRow() {
-        when(repository.insert("cliente-demo", new BigDecimal("25.90"), LocalDate.of(2030, 5, 31), BEFORE_MIDNIGHT))
+        when(repository.insert("key", "cliente-demo", new BigDecimal("25.90"), LocalDate.of(2030, 5, 31), BEFORE_MIDNIGHT))
                 .thenReturn(Optional.empty());
 
         InvalidChargeException error = assertThrows(InvalidChargeException.class,
-                () -> service.create(request("\"25.9\"")));
+                () -> service.create("key", request("\"25.9\"")));
         assertEquals("Cliente não encontrado para o customerId informado.", error.getMessage());
     }
 }

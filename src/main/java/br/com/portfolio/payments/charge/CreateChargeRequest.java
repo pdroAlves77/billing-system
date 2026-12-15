@@ -19,9 +19,6 @@ record CreateChargeRequest(
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("99999999999999999.99");
 
     BigDecimal amountInReais() {
-        if (currency != null && !"BRL".equals(currency)) {
-            throw new InvalidChargeException("A única moeda aceita em currency é BRL.");
-        }
         // Preserva o tipo JSON original para impedir a conversão automática de número em texto.
         if (amount == null || amount.isNull()) {
             throw new InvalidChargeException("amount é obrigatório.");

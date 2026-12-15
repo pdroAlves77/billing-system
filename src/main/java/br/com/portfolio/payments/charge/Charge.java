@@ -1,6 +1,7 @@
 package br.com.portfolio.payments.charge;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -13,5 +14,7 @@ record Charge(
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount,
         String currency,
         LocalDate dueDate,
-        ChargeStatus status) {
+        ChargeStatus status,
+        Instant createdAt,
+        Instant receivedAt) {
 }

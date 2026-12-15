@@ -19,13 +19,24 @@ export type Charge = NewCharge & {
   reference: string
   currency: 'BRL'
   status: 'PENDENTE' | 'RECEBIDA'
+  createdAt: string | null
+  receivedAt: string | null
+}
+
+export const filters = ['ALL', 'PENDING', 'PAID', 'OVERDUE'] as const
+export type Filter = typeof filters[number]
+export type ChargePage = { items: Charge[]; total: number; today: string; simulationEnabled: boolean }
+
+export function statusOf(charge: Charge, today: string) {
+  if (charge.status === 'RECEBIDA') return 'PAID'
+  return charge.dueDate < today ? 'OVERDUE' : 'PENDING'
 }
 
 export interface ChargeClient {
-  create(input: NewCharge): Promise<Charge>
+  list(filter: Filter, page: number, size: number): Promise<ChargePage>
+  create(input: NewCharge, key: string): Promise<Charge>
   get(id: string): Promise<Charge>
-  restore?(): Charge | null
-  reset?(): void
+  simulateReceipt(id: string): Promise<Charge>
 }
 
 export function normalizeAmount(input: string): string | null {

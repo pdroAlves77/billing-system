@@ -9,7 +9,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import br.com.portfolio.payments.PaymentsApplication;
 import org.junit.jupiter.api.AfterAll;
@@ -42,6 +47,9 @@ import static org.mockito.Mockito.spy;
 class ChargeIntegrationTest {
 
     private static final Instant START = Instant.parse("2030-05-31T12:00:00Z");
+    private static final String BODY = """
+            {"customerId":"cliente-demo","amount":"25.90","dueDate":"2030-05-31"}
+            """;
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedTime {
@@ -65,8 +73,13 @@ class ChargeIntegrationTest {
     }
 
     private void startBackend() {
+        startBackend(true);
+    }
+
+    private void startBackend(boolean simulationEnabled) {
         backend = new SpringApplication(PaymentsApplication.class, FixedTime.class).run(
                 "--server.address=127.0.0.1", "--server.port=0",
+                "--payments.simulation.enabled=" + simulationEnabled,
                 "--spring.datasource.url=" + postgres.getJdbcUrl(),
                 "--spring.datasource.username=" + postgres.getUsername(),
                 "--spring.datasource.password=" + postgres.getPassword());
@@ -81,6 +94,91 @@ class ChargeIntegrationTest {
         }
         http.close();
         postgres.stop();
+    }
+
+    @Test
+    void retriesWithEquivalentDataWithoutCreatingAnotherCharge() throws Exception {
+        long before = chargeCount();
+        String key = UUID.randomUUID().toString();
+        var first = post(key, BODY);
+        var retry = post(key, """
+                {"dueDate":"2030-05-31","amount":"25.9","customerId":"cliente-demo","currency":"BRL"}
+                """);
+        assertSameCreation(first, retry);
+        assertEquals(before + 1, chargeCount());
+    }
+
+    @Test
+    void concurrentPostsReturnOneCharge() throws Exception {
+        long before = chargeCount();
+        String key = UUID.randomUUID().toString();
+        var start = new CyclicBarrier(2);
+        Callable<HttpResponse<String>> send = () -> {
+            start.await(5, TimeUnit.SECONDS);
+            return post(key, BODY);
+        };
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(send);
+            var second = executor.submit(send);
+            assertSameCreation(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+        }
+        assertEquals(before + 1, chargeCount());
+    }
+
+    private void assertSameCreation(HttpResponse<String> first, HttpResponse<String> retry) {
+        assertEquals(201, first.statusCode(), first.body());
+        assertEquals(201, retry.statusCode(), retry.body());
+        assertEquals(first.headers().firstValue("Location").orElseThrow(),
+                retry.headers().firstValue("Location").orElseThrow());
+        assertEquals(json.readTree(first.body()), json.readTree(retry.body()));
+    }
+
+    @Test
+    void conflictingDataReturns409AndPreservesOriginal() throws Exception {
+        long before = chargeCount();
+        String key = UUID.randomUUID().toString();
+        var first = post(key, BODY);
+        assertEquals(201, first.statusCode(), first.body());
+        assertEquals(409, post(key, BODY.replace("25.90", "25.91")).statusCode());
+        assertEquals(409, post(key, BODY.replace("2030-05-31", "2030-06-01")).statusCode());
+        assertEquals(409, post(key, BODY.replace("cliente-demo", "outro")).statusCode());
+        assertEquals(409, post(key, BODY.replace("}", ",\"currency\":\"USD\"}")).statusCode());
+        assertSameCreation(first, post(key, BODY));
+        assertEquals(before + 1, chargeCount());
+    }
+
+    @Test
+    void databaseRejectsDuplicateIdempotencyKeysEvenForDirectInserts() throws Exception {
+        String key = UUID.randomUUID().toString();
+        assertEquals(201, post(key, BODY).statusCode());
+        var jdbc = backend.getBean(JdbcClient.class);
+        assertThrows(DuplicateKeyException.class, () -> jdbc.sql("""
+                INSERT INTO charges (customer_id, amount, due_date, idempotency_key)
+                VALUES ('cliente-demo', 1.00, DATE '2099-01-01', :key)
+                """).param("key", key).update());
+    }
+
+    @Test
+    void differentKeysCreateDistinctCharges() throws Exception {
+        long before = chargeCount();
+        var first = post("operation-A", BODY);
+        var second = post("operation-B", BODY);
+        assertEquals(201, first.statusCode(), first.body());
+        assertEquals(201, second.statusCode(), second.body());
+        var a = json.readTree(first.body());
+        var b = json.readTree(second.body());
+        assertNotEquals(a.get("id"), b.get("id"));
+        assertNotEquals(a.get("reference"), b.get("reference"));
+        assertEquals(before + 2, chargeCount());
+    }
+
+    @Test
+    void missingBlankOrOversizedKeyReturns400WithoutWriting() throws Exception {
+        long before = chargeCount();
+        assertEquals(400, post(null, BODY).statusCode());
+        assertEquals(400, post("  ", BODY).statusCode());
+        assertEquals(400, post("x".repeat(256), BODY).statusCode());
+        assertEquals(before, chargeCount());
     }
 
     @Test
@@ -121,34 +219,97 @@ class ChargeIntegrationTest {
     }
 
     @Test
-    void confirmsOnceAtTenSecondsAndKeepsTheSameChargeAfterRestart() throws Exception {
+    void onlyExplicitSimulationConfirmsOnceAndSurvivesRestartAndReplay() throws Exception {
         Clock clock = backend.getBean(Clock.class);
-        HttpResponse<String> created = post("""
-                {"customerId":"cliente-demo","amount":"25.90","dueDate":"2030-05-31"}
-                """);
+        String key = UUID.randomUUID().toString();
+        HttpResponse<String> created = post(key, BODY);
         assertEquals(201, created.statusCode(), created.body());
         String location = created.headers().firstValue("Location").orElseThrow();
         var original = json.readTree(created.body()).asObject();
         assertEquals("PENDENTE", original.get("status").stringValue());
         UUID id = UUID.fromString(original.get("id").stringValue());
 
-        doReturn(START.plusSeconds(9)).when(clock).instant();
+        doReturn(START.plusSeconds(10)).when(clock).instant();
         assertEquals(original, json.readTree(get(location).body()));
 
-        doReturn(START.plusSeconds(10)).when(clock).instant();
-        var received = original.deepCopy().put("status", "RECEBIDA");
+        var received = original.deepCopy().put("status", "RECEBIDA").put("receivedAt", START.plusSeconds(10).toString());
+        assertEquals(received, json.readTree(simulate(location).body()));
         assertEquals(received, json.readTree(get(location).body()));
         assertEquals(START.plusSeconds(10), receivedAt(id));
 
         doReturn(START.plusSeconds(60)).when(clock).instant();
+        assertEquals(received, json.readTree(simulate(location).body()));
         assertEquals(received, json.readTree(get(location).body()));
         assertEquals(START.plusSeconds(10), receivedAt(id));
 
+        doReturn(START.plusSeconds(86400)).when(clock).instant();
+        assertEquals(received, json.readTree(post(key, BODY).body()));
+
         // O relógio volta ao início no novo contexto. O estado persistido prevalece.
         backend.close();
-        startBackend();
-        assertEquals(received, json.readTree(get(location).body()));
-        assertEquals(START.plusSeconds(10), receivedAt(id));
+        startBackend(false);
+        try {
+            assertFalse(json.readTree(get("/charges").body()).get("simulationEnabled").booleanValue());
+            assertEquals(404, simulate(location).statusCode());
+            assertEquals(received, json.readTree(get(location).body()));
+            assertEquals(received, json.readTree(post(key, BODY).body()));
+            assertEquals(START.plusSeconds(10), receivedAt(id));
+        } finally {
+            backend.close();
+            startBackend();
+        }
+    }
+
+    private HttpResponse<String> simulate(String location) throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(charges.resolve(location + "/simulate-receipt"))
+                .POST(HttpRequest.BodyPublishers.noBody()).build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void filtersBeforePagingAndNeverConfirmsOnRead() throws Exception {
+        Clock clock = backend.getBean(Clock.class);
+        var unpaid = post(BODY);
+        var paid = post(BODY);
+        var pending = post(BODY.replace("2030-05-31", "2030-06-01"));
+        var unpaidPath = unpaid.headers().firstValue("Location").orElseThrow();
+        assertEquals(200, simulate(paid.headers().firstValue("Location").orElseThrow()).statusCode());
+        doReturn(START.plusSeconds(86400)).when(clock).instant();
+        try {
+            var overdueList = list("OVERDUE");
+            var paidList = list("PAID");
+            var pendingList = list("PENDING");
+            String unpaidId = json.readTree(unpaid.body()).get("id").stringValue();
+            String paidId = json.readTree(paid.body()).get("id").stringValue();
+            assertTrue(overdueList.contains(unpaidId));
+            assertFalse(overdueList.contains(paidId));
+            assertFalse(pendingList.contains(unpaidId));
+            assertTrue(pendingList.contains(json.readTree(pending.body()).get("id").stringValue()));
+            assertTrue(paidList.contains(paidId));
+            assertFalse(paidList.contains(unpaidId));
+            assertEquals(json.readTree(unpaid.body()), json.readTree(get(unpaidPath).body()));
+            assertTrue(json.readTree(get(unpaidPath).body()).get("receivedAt").isNull());
+
+            var first = json.readTree(get("/charges?size=1").body());
+            var second = json.readTree(get("/charges?size=1&page=1").body());
+            assertTrue(first.get("simulationEnabled").booleanValue());
+            assertEquals(chargeCount(), first.get("total").longValue());
+            assertEquals(1, first.get("items").size());
+            assertNotEquals(first.get("items").get(0).get("id"), second.get("items").get(0).get("id"));
+            assertEquals(400, get("/charges?size=101").statusCode());
+            assertEquals(400, get("/charges?page=-1").statusCode());
+        } finally {
+            doReturn(START).when(clock).instant();
+        }
+    }
+
+    private List<String> list(String filter) throws Exception {
+        var response = get("/charges?filter=" + filter + "&size=100");
+        assertEquals(200, response.statusCode(), response.body());
+        var result = json.readTree(response.body());
+        var ids = result.get("items").valueStream().map(item -> item.get("id").stringValue()).toList();
+        assertEquals(ids.size(), result.get("total").intValue());
+        return ids;
     }
 
     private Instant receivedAt(UUID id) {
@@ -243,7 +404,15 @@ class ChargeIntegrationTest {
     }
 
     private HttpResponse<String> post(String body) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(charges)
+        return post(UUID.randomUUID().toString(), body);
+    }
+
+    private HttpResponse<String> post(String key, String body) throws IOException, InterruptedException {
+        var builder = HttpRequest.newBuilder(charges);
+        if (key != null) {
+            builder.header("Idempotency-Key", key);
+        }
+        HttpRequest request = builder
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build();
         return http.send(request, HttpResponse.BodyHandlers.ofString());

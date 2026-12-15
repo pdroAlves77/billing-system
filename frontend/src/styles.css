@@ -122,6 +122,10 @@ h1 { font-size: clamp(32px, 4vw, 42px); font-weight: 750; letter-spacing: -.048e
   box-shadow: 0 4px 10px #211B2D04, 0 12px 30px #211B2D05;
 }
 .form { gap: 25px; }
+.simulation label { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 650; cursor: pointer; }
+.simulation input { width: 17px; height: 17px; margin: 0; cursor: pointer; }
+.simulation input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.simulation p { margin: 4px 0 0 26px; }
 .customer { border-bottom: 1px solid var(--border); padding-bottom: 25px; gap: 14px; }
 .customer span:not(.avatar) { color: var(--muted); font-size: 13px; font-weight: 500; }
 .customer strong { display: block; margin-top: 3px; letter-spacing: -.02em; }
@@ -169,7 +173,7 @@ input::placeholder { color: var(--placeholder); }
   opacity: 0;
   cursor: pointer;
 }
-.panel button {
+.primary, .panel button {
   width: 100%;
   min-height: 54px;
   background: var(--accent);
@@ -183,7 +187,7 @@ input::placeholder { color: var(--placeholder); }
   transition: transform .16s;
 }
 .form button { margin-top: 6px; }
-.panel button:hover:enabled { background: var(--accent-hover); }
+.primary:hover:enabled, .panel button:hover:enabled { background: var(--accent-hover); }
 button:active:enabled { transform: translateY(1px); }
 button:focus-visible, a:focus-visible, .summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 button:disabled { cursor: wait; opacity: .85; }
@@ -208,14 +212,104 @@ h2 { font-size: 22px; letter-spacing: -.035em; font-weight: 730; }
 .total { font-size: clamp(28px, 3.3vw, 39px); font-weight: 750; letter-spacing: -.04em; overflow-wrap: anywhere; margin: 12px 0; }
 .status { padding: 7px 11px; width: fit-content; border-radius: 20px; gap: 6px; font-size: 12px; letter-spacing: .035em; font-weight: 750; }
 .pending { background: var(--pending-bg); color: var(--pending-ink); }
-.received { background: var(--received-bg); color: var(--received-ink); }
+.paid { background: var(--received-bg); color: var(--received-ink); }
+.overdue { background: color-mix(in srgb, var(--error) 10%, var(--surface)); color: var(--error); }
 dl { margin: 24px 0; padding-top: 22px; border-top: 1px dashed var(--field-border); }
 dt { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
 dd { font: 14px/1.5 Consolas, monospace; overflow-wrap: anywhere; }
 .hint { color: var(--muted); font-size: 14px; line-height: 1.6; }
 .summary p { margin-bottom: 22px; }
-.summary button { margin-top: auto; }
+.summary button + button, dd + dt { margin-top: 14px; }
+.history ol, .rows { padding: 0; list-style: none; margin: 0; }
+.history ol { margin: 26px 0; }
+.history li { display: flex; gap: 14px; font-weight: 650; font-size: 15px; }
+.history li + li { margin-top: 26px; }
+.history li svg { color: var(--accent); }
+.history li p { margin-top: 6px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.page-heading, .pagination, .pagination div, .filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.page-heading, .pagination { justify-content: space-between; }
+.page-heading h1:focus { outline: none; }
+.primary { width: auto; padding: 0 22px; flex-shrink: 0; }
+.back, .filters button, .pagination button, .load-error button, .row {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.back, .load-error button { gap: 7px; font-size: 14px; font-weight: 650; color: var(--accent); }
+.back { margin-bottom: 18px; }
+.load-error { margin-top: 24px; flex-wrap: wrap; }
+.board {
+  margin-top: 32px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px #211B2D06;
+}
+.filters { padding: 18px 24px; gap: 6px; flex-wrap: wrap; }
+.filters button {
+  border-radius: 9px;
+  font-size: 14px;
+  padding: 10px 16px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.filters button[aria-pressed="true"], .filters button:hover, .pagination button:hover:enabled {
+  background: var(--tint);
+  color: var(--accent);
+}
+.columns, .row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) 1fr 1.12fr minmax(106px, 1fr) 1.3fr 18px;
+  gap: 14px;
+  padding: 14px 26px;
+  text-align: left;
+  align-items: center;
+  border-top: 1px solid var(--border);
+}
+.columns, .pagination { font-size: 13px; font-weight: 600; color: var(--muted); }
+.columns { background: var(--readonly); }
+.row { font-size: 14px; min-height: 74px; overflow-wrap: anywhere; }
+.row:hover, .row:focus-visible { background: var(--tint); }
+.row:focus-visible { outline-offset: -3px; }
+.row-date, .chevron { color: var(--muted); }
+.reference {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent);
+  font: 600 14px/1.45 Consolas, monospace;
+}
+.pagination { padding: 18px 26px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.pagination button {
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  padding: 8px;
+}
+.pagination button:disabled { opacity: .4; cursor: default; }
+.no-results { text-align: center; color: var(--muted); padding: 48px 16px; }
 @media (max-width: 800px) {
+  .page-heading { align-items: flex-start; flex-direction: column; gap: 20px; }
+  .primary { width: 100%; }
+  .board { margin-top: 20px; }
+  .filters { justify-content: space-between; padding: 12px; gap: 2px; }
+  .filters button { font-size: 13px; padding: 10px 6px; }
+  .columns { display: none; }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 18px;
+    gap: 10px;
+  }
+  .reference { grid-column: 1; }
+  .chevron { grid-row: 1; grid-column: 2; justify-self: end; }
+  .row .status { grid-row: 2; grid-column: 2; }
+  .row-date { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 13px; }
+  .row-date::before { content: attr(data-label); }
+  .pagination { padding: 16px; }
   .container { width: min(100% - 40px, 530px); }
   .topbar { display: grid; grid-template-columns: auto auto; gap: 12px 6px; padding-block: 16px; }
   .preferences { justify-self: end; }
@@ -240,6 +334,7 @@ dd { font: 14px/1.5 Consolas, monospace; overflow-wrap: anywhere; }
   h2 { font-size: 19px; }
 }
 @media (max-width: 365px) {
+  .filters button { font-size: 12px; padding-inline: 3px; }
   .brand { font-size: 17px; gap: 4px; }
   .brand img { width: 26px; height: 26px; }
   .language button { font-size: 11px; padding-inline: 7px; }
