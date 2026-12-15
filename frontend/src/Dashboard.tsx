@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Clock3, FlaskConical,
+  CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, FlaskConical,
   ReceiptText, RefreshCw,
 } from 'lucide-react'
 import {
@@ -23,8 +23,7 @@ function timestamp(value: string, language: Language) {
 
 function Status({ charge, today, t }: { charge: Charge; today: string; t: Messages }) {
   const status = statusOf(charge, today)
-  const Icon = status === 'PAID' ? CheckCircle2 : status === 'OVERDUE' ? CalendarClock : Clock3
-  return <span className={'status ' + status.toLowerCase()}><Icon size={15} />{t.status[status]}</span>
+  return <span className={'status ' + status.toLowerCase()}>{t.status[status]}</span>
 }
 
 type ListProps = Locale & {
@@ -34,12 +33,13 @@ type ListProps = Locale & {
   size: number
   busy: boolean
   failed: boolean
+  note: string
   onPage: (page: number) => void
   onFilter: (filter: Filter) => void
   onOpen: (id: string) => void
 }
 
-export function ChargeList({ data, filter, page, size, busy, failed, onPage, onFilter, onOpen, t, language }: ListProps) {
+export function ChargeList({ data, filter, page, size, busy, failed, note, onPage, onFilter, onOpen, t, language }: ListProps) {
   const pages = Math.ceil((data?.total ?? 0) / size)
   return (
     <section className="board" aria-label={t.title}>
@@ -53,21 +53,21 @@ export function ChargeList({ data, filter, page, size, busy, failed, onPage, onF
       {data && (
         <>
           <div className="columns" aria-hidden="true">
-            <span>{t.reference}</span><span>{t.value}</span><span>{t.due}</span>
-            <span>{t.statusLabel}</span><span>{t.paidAt}</span>
+            <span>{t.reference}</span><span>{t.statusLabel}</span><span>{t.due}</span>
+            <span>{t.paidAt}</span><span className="amount">{t.value}</span>
           </div>
           {!data.items.length && <p className="no-results" role="status">{t.noResults}</p>}
           <ul className="rows">
             {data.items.map(charge => (
               <li key={charge.id}>
                 <button type="button" className="row" disabled={busy} onClick={() => onOpen(charge.id)}>
-                  <span className="reference"><ReceiptText size={17} />{charge.reference}</span>
-                  <strong>{formatBRL(charge.amount, language)}</strong>
-                  <span className="row-date" data-label={t.due}>{date(charge.dueDate, language)}</span>
+                  <span className="reference" title={charge.reference}>{charge.reference}</span>
                   <Status charge={charge} today={data.today} t={t} />
-                  <span className="row-date" data-label={t.paidAt}>
-                    {charge.receivedAt ? timestamp(charge.receivedAt, language) : '—'}
-                  </span>
+                  <span className="due-date" data-label={t.due}>{date(charge.dueDate, language)}</span>
+                  {charge.receivedAt
+                    ? <span className="paid-date" data-label={t.paidAt}>{timestamp(charge.receivedAt, language)}</span>
+                    : <span className="no-date">—</span>}
+                  <strong className="amount">{formatBRL(charge.amount, language)}</strong>
                   <ChevronRight className="chevron" size={18} />
                 </button>
               </li>
@@ -75,6 +75,7 @@ export function ChargeList({ data, filter, page, size, busy, failed, onPage, onF
           </ul>
           <footer className="pagination">
             <span aria-live="polite">{t.total} · {data.total}</span>
+            <p className="note">{note}</p>
             {pages > 1 && (
               <div>
                 <button type="button" aria-label={t.previous} disabled={busy || page === 0}
@@ -124,10 +125,12 @@ export function ChargeDetails({ initial, client, recovered, simulationEnabled, s
     <div className="workspace">
       <section className="panel summary" aria-live="polite" aria-label={t.summary}>
         {recovered && <div className="success"><CheckCircle2 size={19} />{t.recovered}</div>}
-        <div className="total">{formatBRL(charge.amount, language)}</div>
-        <Status charge={charge} today={today} t={t} />
+        <div className="balance">
+          <div className="total">{formatBRL(charge.amount, language)}</div>
+          <Status charge={charge} today={today} t={t} />
+        </div>
         <dl>
-          <dt>{t.reference}</dt><dd>{charge.reference}</dd>
+          <dt>{t.reference}</dt><dd className="reference">{charge.reference}</dd>
           <dt>{t.customer}</dt><dd>{charge.customerId}</dd>
           <dt>{t.due}</dt><dd>{date(charge.dueDate, language)}</dd>
           {charge.receivedAt && <><dt>{t.paidAt}</dt><dd>{timestamp(charge.receivedAt, language)}</dd></>}

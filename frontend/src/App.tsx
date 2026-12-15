@@ -91,10 +91,7 @@ export function App({ client, publicDemo }: Props) {
           </button>
         )}
         <div className="page-heading">
-          <div>
-            <h1 tabIndex={-1} ref={heading}>{listing ? t.title : view === 'create' ? t.newCharge : t.details}</h1>
-            {listing && <p className="intro">{publicDemo ? t.demoIntro : t.intro}</p>}
-          </div>
+          <h1 tabIndex={-1} ref={heading}>{listing ? t.title : view === 'create' ? t.newCharge : t.details}</h1>
           {view !== 'create' && (
             <button type="button" className="primary" disabled={busy} onClick={() => {
               setFilter('ALL')
@@ -112,7 +109,7 @@ export function App({ client, publicDemo }: Props) {
               </div>
             )}
             <ChargeList t={t} language={language} data={data} filter={filter} page={page}
-              size={pageSize} busy={busy} failed={!!error}
+              size={pageSize} busy={busy} failed={!!error} note={publicDemo ? t.demoIntro : t.intro}
               onPage={setPage} onFilter={next => { setFilter(next); setPage(0) }} onOpen={open} />
           </>
         )}

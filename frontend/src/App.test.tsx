@@ -83,6 +83,7 @@ it('envia o valor normalizado e bloqueia cliques e reenvio do formulário durant
   await userEvent.click(screen.getByRole('button', { name: 'Nova cobrança' }))
   expect(screen.getByText('Modo demonstração · nenhum pagamento real')).toBeVisible()
   const user = await fillForm()
+  expect(screen.getByRole('region', { name: 'Resumo da cobrança' })).toHaveTextContent('R$ 25,90')
   const button = screen.getByRole('button', { name: 'Criar cobrança' })
   await user.dblClick(button)
   expect(button).toBeDisabled()
@@ -93,7 +94,8 @@ it('envia o valor normalizado e bloqueia cliques e reenvio do formulário durant
     body: JSON.stringify({ customerId: CUSTOMER, amount: '25.90', dueDate: '2099-01-01' }),
   }))
   finish(Response.json(created, { status: 201 }))
-  expect(await screen.findByText('R$ 25,90')).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Detalhes da cobrança' })).toBeVisible()
+  expect(screen.getByText('R$ 25,90')).toBeVisible()
   expect(screen.getByText('Pendente')).toBeVisible()
   expect(screen.queryByText('Simular confirmação')).toBeNull()
 })

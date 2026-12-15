@@ -2,10 +2,9 @@ import { useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight, CalendarDays, CircleAlert, LoaderCircle, LockKeyhole, RefreshCw, UserRound,
 } from 'lucide-react'
-import { ChargeError, CUSTOMER, normalizeAmount, todayInSaoPaulo, validateDueDate } from './charges'
+import { ChargeError, CUSTOMER, formatBRL, normalizeAmount, todayInSaoPaulo, validateDueDate } from './charges'
 import type { Charge, ChargeClient } from './charges'
 import { dateAsTyped, displayAmountInput, reverseDateParts, type ErrorKey, type Language, type Messages } from './i18n'
-import receipt from './receipt.svg'
 
 type Props = {
   client: ChargeClient
@@ -138,21 +137,24 @@ export function ChargeForm({ client, publicDemo, t, language, busy, setBusy, onC
         </button>
       </form>
 
-      <section className="panel empty" aria-label={t.summary} aria-live="polite">
+      <section className="panel preview" aria-label={t.summary} aria-live="polite">
         {droppedReference ? (
           <>
             <h2>{t.savedLocally}</h2>
             <dl>
               <dt>{t.reference}</dt>
-              <dd>{droppedReference}</dd>
+              <dd className="reference">{droppedReference}</dd>
             </dl>
             <p>{t.browserOnly}</p>
           </>
         ) : (
           <>
-            <img src={receipt} alt="" width="280" height="200" />
-            <h2>{t.emptyTitle}</h2>
-            <p>{t.emptyDescription}</p>
+            <h2>{t.summary}</h2>
+            <dl>
+              <dt>{t.customer}</dt><dd>{CUSTOMER}</dd>
+              <dt>{t.due}</dt><dd>{dueDate ? reverseDateParts(dueDate) : '—'}</dd>
+              <dt>{t.value}</dt><dd className="preview-amount">{normalized ? formatBRL(normalized, language) : '—'}</dd>
+            </dl>
           </>
         )}
       </section>
