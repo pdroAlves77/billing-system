@@ -109,6 +109,30 @@ class ChargeIntegrationTest {
     }
 
     @Test
+    void retriesPendingChargeAcrossMidnightInSaoPauloWithoutDuplicatingIt() throws Exception {
+        Clock clock = backend.getBean(Clock.class);
+        Instant midnight = Instant.parse("2030-06-01T03:00:00Z");
+        String key = UUID.randomUUID().toString();
+        long before = chargeCount();
+        try {
+            doReturn(midnight.minusSeconds(1)).when(clock).instant();
+            var first = post(key, BODY);
+            assertEquals(201, first.statusCode(), first.body());
+            var charge = json.readTree(first.body());
+            assertEquals("PENDENTE", charge.get("status").stringValue());
+
+            doReturn(midnight).when(clock).instant();
+            assertSameCreation(first, post(key, BODY));
+            assertTrue(list("OVERDUE").contains(charge.get("id").stringValue()));
+            assertEquals(409, post(key, BODY.replace("25.90", "25.91")).statusCode());
+            assertEquals(400, post(UUID.randomUUID().toString(), BODY).statusCode());
+            assertEquals(before + 1, chargeCount());
+        } finally {
+            doReturn(START).when(clock).instant();
+        }
+    }
+
+    @Test
     void concurrentPostsReturnOneCharge() throws Exception {
         long before = chargeCount();
         String key = UUID.randomUUID().toString();
